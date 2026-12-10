@@ -13,8 +13,8 @@ body {
   margin: 0;
   overflow: hidden;
   background: #101b16;
-  font-family: Arial, sans-serif;
   color: white;
+  font-family: Arial, sans-serif;
 }
 
 #hud {
@@ -28,50 +28,30 @@ body {
   position: absolute;
   top: 20px;
   left: 24px;
-  font-size: 28px;
+  font-size: 27px;
   font-weight: 900;
   letter-spacing: 3px;
   color: #d8efaa;
   text-shadow: 2px 3px 8px black;
 }
 
-#stats {
+#stats, #status, #help {
   position: absolute;
-  top: 68px;
-  left: 25px;
-  background: #101b16bb;
-  padding: 12px 16px;
+  background: #101b16d9;
+  padding: 13px 17px;
   border-radius: 10px;
   line-height: 1.8;
 }
 
-#status {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  background: #101b16bb;
-  padding: 12px;
-  border-radius: 10px;
-}
-
-#help {
-  position: absolute;
-  bottom: 20px;
-  left: 20px;
-  background: #101b16bb;
-  padding: 14px;
-  border-radius: 10px;
-  line-height: 1.7;
-}
+#stats { top: 65px; left: 24px; }
+#status { top: 20px; right: 20px; }
+#help { bottom: 20px; left: 20px; }
 
 #crosshair {
   position: absolute;
   left: 50%;
   top: 50%;
-  font-size: 22px;
-  transform: translate(-50%, -50%);
-  color: white;
-  opacity: .7;
+  transform: translate(-50%,-50%);
 }
 
 #join {
@@ -84,16 +64,15 @@ body {
 }
 
 .panel {
-  text-align: center;
   background: #203c2d;
   border: 1px solid #73945c;
   border-radius: 20px;
   padding: 35px;
-  width: min(90%, 420px);
+  width: min(90%,420px);
+  text-align: center;
 }
 
 .panel h1 {
-  font-size: 36px;
   color: #d8efaa;
   letter-spacing: 3px;
 }
@@ -101,27 +80,24 @@ body {
 input, button {
   width: 100%;
   padding: 14px;
-  border-radius: 9px;
-  border: 0;
   margin-top: 12px;
+  border: 0;
+  border-radius: 9px;
   font-size: 16px;
 }
 
 button {
   background: #b0d66d;
-  color: #1a2917;
   font-weight: bold;
   cursor: pointer;
 }
-
-button:hover { background: #d0ef91; }
 
 #toast {
   position: absolute;
   bottom: 100px;
   left: 50%;
   transform: translateX(-50%);
-  background: #17281edb;
+  background: #17281eeb;
   padding: 12px 20px;
   border-radius: 12px;
   opacity: 0;
@@ -131,13 +107,13 @@ button:hover { background: #d0ef91; }
 </head>
 
 <body>
+
 <div id="join">
   <div class="panel">
     <h1>BIRTH OF GROG</h1>
-    <p>A new world awaits you.</p>
-    <input id="nameInput" maxlength="16"
-           placeholder="Enter your warrior name"
-           value="Grog">
+    <p>Explore a world lost in time.</p>
+    <input id="nameInput" maxlength="16" value="Grog"
+           placeholder="Warrior name">
     <button id="play">ENTER THE WORLD</button>
     <p id="connection">Connecting...</p>
   </div>
@@ -146,16 +122,16 @@ button:hover { background: #d0ef91; }
 <div id="hud">
   <div id="logo">BIRTH OF GROG</div>
   <div id="stats">
-    <div>💎 Ancient crystals: <span id="score">0</span></div>
-    <div>👥 Players: <span id="population">1</span></div>
+    💎 Crystals: <span id="score">0</span><br>
+    👥 Players: <span id="population">1</span>
   </div>
-  <div id="status">🌿 The Ancient Forest</div>
+  <div id="status">🌿 Ancient Forest</div>
   <div id="crosshair">+</div>
   <div id="help">
     WASD — Move<br>
     SHIFT — Run<br>
     SPACE — Jump<br>
-    Mouse — Look around<br>
+    Mouse — Look<br>
     Click — Lock mouse
   </div>
   <div id="toast"></div>
@@ -174,14 +150,44 @@ button:hover { background: #d0ef91; }
 <script type="module">
 import * as THREE from "three";
 
+// =================================
+// MULTIPLAYER
+// =================================
+
 const socket = io();
 
+const players = new Map();
+const remotePlayers = new Map();
+
+let joined = false;
+let score = 0;
+
+socket.on("connect", () => {
+  document.getElementById("connection").textContent =
+    "Connected to ancient world!";
+});
+
+socket.on("disconnect", () => {
+  document.getElementById("connection").textContent =
+    "Reconnecting...";
+});
+
+function updatePopulation() {
+  document.getElementById("population").textContent =
+    remotePlayers.size + 1;
+}
+
+// =================================
+// GRAPHICS
+// =================================
+
 const scene = new THREE.Scene();
+
 scene.background = new THREE.Color(0x91b9c0);
-scene.fog = new THREE.Fog(0x91b9c0, 35, 115);
+scene.fog = new THREE.Fog(0x91b9c0, 35, 125);
 
 const camera = new THREE.PerspectiveCamera(
-  70, innerWidth / innerHeight, 0.1, 250
+  70, innerWidth / innerHeight, .1, 300
 );
 
 const renderer = new THREE.WebGLRenderer({
@@ -192,395 +198,574 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xd8edff, 0x43552b, 2));
+scene.add(new THREE.HemisphereLight(
+  0xd8edff, 0x43552b, 2
+));
 
 const sun = new THREE.DirectionalLight(0xffe4ac, 2.5);
 sun.position.set(-30, 55, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left = -100;
+sun.shadow.camera.right = 100;
+sun.shadow.camera.top = 100;
+sun.shadow.camera.bottom = -100;
 scene.add(sun);
 
-// Ground
+// =================================
+// TERRAIN
+// =================================
+
+function terrainHeight(x,z) {
+  return (
+    Math.sin(x * .045) * 1.8 +
+    Math.cos(z * .055) * 1.5 +
+    Math.sin((x + z) * .025) * 2.2
+  );
+}
+
+const terrainGeometry = new THREE.PlaneGeometry(
+  220,220,120,120
+);
+
+const positions = terrainGeometry.attributes.position;
+const colors = [];
+
+for (let i = 0; i < positions.count; i++) {
+  const x = positions.getX(i);
+  const z = positions.getY(i);
+
+  const h = terrainHeight(x,z);
+  positions.setZ(i,h);
+
+  const color = new THREE.Color(
+    h > 2.5 ? 0x777c65 :
+    h < -1.5 ? 0x426e39 :
+    0x668e45
+  );
+
+  colors.push(color.r,color.g,color.b);
+}
+
+terrainGeometry.setAttribute(
+  "color",
+  new THREE.Float32BufferAttribute(colors,3)
+);
+
+terrainGeometry.rotateX(-Math.PI/2);
+terrainGeometry.computeVertexNormals();
+
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(220, 220, 60, 60),
+  terrainGeometry,
   new THREE.MeshStandardMaterial({
-    color: 0x557c3d,
-    roughness: 1
+    vertexColors: true,
+    roughness: .95
   })
 );
-ground.rotation.x = -Math.PI / 2;
+
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Procedural trees
-function tree(x, z, scale = 1) {
+// =================================
+// COLLISION SYSTEM
+// =================================
+
+const obstacles = [];
+
+function addObstacle(x,z,radius) {
+  obstacles.push({x,z,radius});
+}
+
+function collides(x,z,radius=.55) {
+  return obstacles.some(o => {
+    const dx = x-o.x;
+    const dz = z-o.z;
+    const minimum = radius+o.radius;
+
+    return dx*dx+dz*dz < minimum*minimum;
+  });
+}
+
+// =================================
+// RANDOM WORLD GENERATION
+// =================================
+
+let seed = 1337;
+
+function random() {
+  seed = seed * 16807 % 2147483647;
+  return (seed-1)/2147483646;
+}
+
+// =================================
+// TREES
+// =================================
+
+function tree(x,z,scale=1) {
   const group = new THREE.Group();
 
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(.25, .4, 2.5, 7),
-    new THREE.MeshStandardMaterial({color: 0x68452c})
+    new THREE.CylinderGeometry(.25,.4,2.5,8),
+    new THREE.MeshStandardMaterial({
+      color: 0x68452c
+    })
   );
+
   trunk.position.y = 1.25;
 
   const leaves = new THREE.Mesh(
-    new THREE.ConeGeometry(1.5, 3.5, 7),
-    new THREE.MeshStandardMaterial({color: 0x315d36})
+    new THREE.ConeGeometry(1.5,3.5,8),
+    new THREE.MeshStandardMaterial({
+      color: 0x315d36,
+      roughness: 1
+    })
   );
+
   leaves.position.y = 3.3;
 
-  group.add(trunk, leaves);
-  group.position.set(x, 0, z);
+  group.add(trunk,leaves);
+  group.position.set(x,terrainHeight(x,z),z);
   group.scale.setScalar(scale);
+
   group.traverse(o => {
-    if (o.isMesh) {
+    if(o.isMesh) {
       o.castShadow = true;
       o.receiveShadow = true;
     }
   });
+
   scene.add(group);
+
+  addObstacle(x,z,.75*scale);
 }
 
-let seed = 1337;
-function random() {
-  seed = (seed * 16807) % 2147483647;
-  return (seed - 1) / 2147483646;
+for(let i=0;i<230;i++) {
+  const x=(random()-.5)*180;
+  const z=(random()-.5)*180;
+
+  if(Math.hypot(x,z)>13) {
+    tree(x,z,.7+random());
+  }
 }
 
-for (let i = 0; i < 230; i++) {
-  const x = (random() - .5) * 180;
-  const z = (random() - .5) * 180;
-  if (Math.hypot(x, z) > 13) tree(x, z, .7 + random());
-}
+// =================================
+// ROCKS
+// =================================
 
-// Rocks
-for (let i = 0; i < 65; i++) {
-  const rock = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(.6 + random() * 1.2, 0),
-    new THREE.MeshStandardMaterial({color: 0x777d70})
+for(let i=0;i<65;i++) {
+  const size=.6+random()*1.2;
+  const x=(random()-.5)*170;
+  const z=(random()-.5)*170;
+
+  const rock=new THREE.Mesh(
+    new THREE.DodecahedronGeometry(size,0),
+    new THREE.MeshStandardMaterial({
+      color:0x777d70,
+      roughness:1
+    })
   );
+
   rock.position.set(
-    (random() - .5) * 170,
-    .5,
-    (random() - .5) * 170
+    x,
+    terrainHeight(x,z)+size*.65,
+    z
   );
-  rock.rotation.set(random(), random(), random());
-  rock.castShadow = true;
+
+  rock.rotation.set(random(),random(),random());
+  rock.castShadow=true;
+  rock.receiveShadow=true;
+
   scene.add(rock);
+
+  addObstacle(x,z,size*.8);
 }
 
-// Player characters
-function createPlayer(color) {
-  const group = new THREE.Group();
+// =================================
+// PLAYER CHARACTERS
+// =================================
 
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(.45, .75, 4, 8),
+function createPlayer(color) {
+  const group=new THREE.Group();
+
+  const skin=new THREE.MeshStandardMaterial({
+    color:0xc18b5b
+  });
+
+  const body=new THREE.Mesh(
+    new THREE.CapsuleGeometry(.45,.75,4,10),
     new THREE.MeshStandardMaterial({color})
   );
-  body.position.y = 1.1;
 
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(.38, 12, 12),
-    new THREE.MeshStandardMaterial({color: 0xc18b5b})
+  body.position.y=1.1;
+
+  const head=new THREE.Mesh(
+    new THREE.SphereGeometry(.38,16,16),
+    skin
   );
-  head.position.y = 2.05;
 
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(.4, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({color: 0x30251d})
+  head.position.y=2.05;
+
+  const hair=new THREE.Mesh(
+    new THREE.SphereGeometry(.4,12,10,0,Math.PI*2,0,Math.PI/2),
+    new THREE.MeshStandardMaterial({color:0x30251d})
   );
-  hair.position.y = 2.17;
 
-  group.add(body, head, hair);
-  group.traverse(o => {
-    if (o.isMesh) o.castShadow = true;
+  hair.position.y=2.17;
+
+  group.add(body,head,hair);
+
+  group.traverse(o=>{
+    if(o.isMesh)o.castShadow=true;
   });
 
   return group;
 }
 
 function createLabel(name) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "white";
-  ctx.font = "bold 30px Arial";
-  ctx.textAlign = "center";
-  ctx.fillText(name, 128, 42);
+  const canvas=document.createElement("canvas");
+  canvas.width=256;
+  canvas.height=64;
 
-  const texture = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({map: texture, transparent: true})
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="white";
+  ctx.font="bold 30px Arial";
+  ctx.textAlign="center";
+  ctx.fillText(name,128,42);
+
+  const texture=new THREE.CanvasTexture(canvas);
+
+  const sprite=new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map:texture,
+      transparent:true
+    })
   );
-  sprite.scale.set(3, .75, 1);
-  sprite.position.y = 3;
+
+  sprite.scale.set(3,.75,1);
+  sprite.position.y=3;
+
   return sprite;
 }
 
-const remotePlayers = new Map();
-
 function addRemotePlayer(p) {
-  if (p.id === socket.id || remotePlayers.has(p.id)) return;
+  if(p.id===socket.id || remotePlayers.has(p.id))return;
 
-  const model = createPlayer(p.color);
-  model.position.set(p.x, 0, p.z);
-  model.rotation.y = p.rotation;
+  const model=createPlayer(p.color);
+  model.position.set(p.x,terrainHeight(p.x,p.z),p.z);
+  model.rotation.y=p.rotation;
 
-  const label = createLabel(p.name);
-  model.add(label);
+  model.add(createLabel(p.name));
 
   scene.add(model);
-  remotePlayers.set(p.id, model);
+  remotePlayers.set(p.id,model);
 }
 
 function updateRemotePlayer(p) {
-  const model = remotePlayers.get(p.id);
-  if (!model) {
+  let model=remotePlayers.get(p.id);
+
+  if(!model) {
     addRemotePlayer(p);
     return;
   }
-  model.position.set(p.x, 0, p.z);
-  model.rotation.y = p.rotation;
+
+  model.position.set(
+    p.x,terrainHeight(p.x,p.z),p.z
+  );
+
+  model.rotation.y=p.rotation;
 }
 
-socket.on("worldState", state => {
-  for (const p of Object.values(state.players)) {
+socket.on("worldState",state=>{
+  for(const p of Object.values(state.players)) {
     addRemotePlayer(p);
   }
-  for (const id of state.collected) removeCrystal(id);
-  document.getElementById("population").textContent =
-    Object.keys(state.players).length;
+
+  for(const id of state.collected) {
+    removeCrystal(id);
+  }
+
+  updatePopulation();
 });
 
-socket.on("playerJoined", p => {
+socket.on("playerJoined",p=>{
   addRemotePlayer(p);
   updatePopulation();
 });
 
-socket.on("playerUpdated", p => {
-  const model = remotePlayers.get(p.id);
-  if (model) {
-    model.remove(model.children[3]);
+socket.on("playerMoved",updateRemotePlayer);
+
+socket.on("playerUpdated",p=>{
+  const model=remotePlayers.get(p.id);
+  if(model) {
+    const old=model.children.find(o=>o.isSprite);
+    if(old)model.remove(old);
     model.add(createLabel(p.name));
   }
 });
 
-socket.on("playerMoved", updateRemotePlayer);
-
-socket.on("playerLeft", id => {
-  const model = remotePlayers.get(id);
-  if (model) scene.remove(model);
+socket.on("playerLeft",id=>{
+  const model=remotePlayers.get(id);
+  if(model)scene.remove(model);
   remotePlayers.delete(id);
   updatePopulation();
 });
 
-function updatePopulation() {
-  document.getElementById("population").textContent =
-    remotePlayers.size + 1;
-}
+// =================================
+// CRYSTALS
+// =================================
 
-// Crystals
-const crystalObjects = new Map();
+const crystalObjects=new Map();
 
-const crystalLocations = [
-  [8,8], [-12,5], [15,-14], [-20,-12],
-  [2,-25], [28,12], [-30,20], [35,-28]
+const crystalLocations=[
+  [8,8],[-12,5],[15,-14],[-20,-12],
+  [2,-25],[28,12],[-30,20],[35,-28]
 ];
 
-function makeCrystal(id, x, z) {
-  const crystal = new THREE.Mesh(
+function makeCrystal(id,x,z) {
+  const crystal=new THREE.Mesh(
     new THREE.OctahedronGeometry(.7),
     new THREE.MeshStandardMaterial({
-      color: 0x75eaff,
-      emissive: 0x0088ff,
-      emissiveIntensity: 2
+      color:0x75eaff,
+      emissive:0x0088ff,
+      emissiveIntensity:2
     })
   );
-  crystal.position.set(x, 1.5, z);
-  crystal.userData.id = id;
+
+  crystal.position.set(
+    x,terrainHeight(x,z)+1.5,z
+  );
+
+  crystal.userData.id=id;
   scene.add(crystal);
-  crystalObjects.set(id, crystal);
+  crystalObjects.set(id,crystal);
 }
 
 function removeCrystal(id) {
-  const obj = crystalObjects.get(id);
-  if (obj) {
+  const obj=crystalObjects.get(id);
+
+  if(obj) {
     scene.remove(obj);
     crystalObjects.delete(id);
   }
 }
 
-crystalLocations.forEach(([x,z], id) => makeCrystal(id,x,z));
+crystalLocations.forEach(([x,z],id)=>{
+  makeCrystal(id,x,z);
+});
 
-let score = 0;
-socket.on("crystalCollected", id => {
+socket.on("crystalCollected",id=>{
   removeCrystal(id);
   score++;
-  document.getElementById("score").textContent = score;
+
+  document.getElementById("score").textContent=score;
   showToast("Ancient energy discovered! +1");
 });
 
-// Local player
-const player = createPlayer(0x789c48);
+// =================================
+// LOCAL PLAYER
+// =================================
+
+const player=createPlayer(0x789c48);
 scene.add(player);
 
-let yaw = 0;
-let pitch = .25;
-let verticalSpeed = 0;
-let grounded = true;
-let joined = false;
+let yaw=0;
+let pitch=.25;
+let verticalSpeed=0;
+let grounded=true;
 
-const keys = {};
-const velocity = new THREE.Vector3();
+const keys={};
 
-window.addEventListener("keydown", e => {
-  keys[e.code] = true;
-  if (["Space","ArrowUp","ArrowDown"].includes(e.code))
-    e.preventDefault();
-});
-window.addEventListener("keyup", e => keys[e.code] = false);
+window.addEventListener("keydown",e=>{
+  keys[e.code]=true;
 
-renderer.domElement.addEventListener("click", () => {
-  if (joined) renderer.domElement.requestPointerLock();
+  if(e.code==="Space")e.preventDefault();
 });
 
-document.addEventListener("mousemove", e => {
-  if (document.pointerLockElement === renderer.domElement) {
-    yaw -= e.movementX * .002;
-    pitch -= e.movementY * .002;
-    pitch = Math.max(-.5, Math.min(1.1, pitch));
+window.addEventListener("keyup",e=>{
+  keys[e.code]=false;
+});
+
+renderer.domElement.addEventListener("click",()=>{
+  if(joined)renderer.domElement.requestPointerLock();
+});
+
+document.addEventListener("mousemove",e=>{
+  if(document.pointerLockElement===renderer.domElement) {
+    yaw-=e.movementX*.002;
+    pitch-=e.movementY*.002;
+    pitch=THREE.MathUtils.clamp(pitch,-.5,1.1);
   }
 });
 
-document.getElementById("play").onclick = () => {
-  if (!socket.connected) {
-    showToast("Waiting for multiplayer connection...");
-    return;
+function moveWithCollision(dx,dz) {
+  const radius=.55;
+
+  const nextX=player.position.x+dx;
+  const nextZ=player.position.z+dz;
+
+  if(!collides(nextX,player.position.z,radius)) {
+    player.position.x=nextX;
   }
-  const name = document.getElementById("nameInput").value
-    .trim().slice(0,16) || "Grog";
 
-  socket.emit("setName", name);
-  document.getElementById("join").style.display = "none";
-  joined = true;
-};
-
-socket.on("connect", () => {
-  document.getElementById("connection").textContent =
-    "Connected to the ancient world!";
-});
-socket.on("disconnect", () => {
-  document.getElementById("connection").textContent =
-    "Connection lost. Reconnecting...";
-});
-
-let lastMove = 0;
-
-function showToast(message) {
-  const el = document.getElementById("toast");
-  el.textContent = message;
-  el.style.opacity = 1;
-  clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => el.style.opacity = 0, 2200);
+  if(!collides(player.position.x,nextZ,radius)) {
+    player.position.z=nextZ;
+  }
 }
 
-const clock = new THREE.Clock();
+// =================================
+// GAME START
+// =================================
+
+document.getElementById("play").onclick=()=>{
+  if(!socket.connected) {
+    showToast("Waiting for multiplayer...");
+    return;
+  }
+
+  const name=document.getElementById("nameInput")
+    .value.trim().slice(0,16)||"Grog";
+
+  socket.emit("setName",name);
+
+  document.getElementById("join").style.display="none";
+  joined=true;
+};
+
+// =================================
+// NOTIFICATIONS
+// =================================
+
+function showToast(message) {
+  const el=document.getElementById("toast");
+
+  el.textContent=message;
+  el.style.opacity=1;
+
+  clearTimeout(showToast.timer);
+
+  showToast.timer=setTimeout(()=>{
+    el.style.opacity=0;
+  },2200);
+}
+
+// =================================
+// GAME LOOP
+// =================================
+
+const clock=new THREE.Clock();
+let lastMove=0;
 
 function animate() {
   requestAnimationFrame(animate);
 
-  const dt = Math.min(clock.getDelta(), .05);
+  const dt=Math.min(clock.getDelta(),.05);
 
-  crystalObjects.forEach((obj, id) => {
-    obj.rotation.y += dt;
-    obj.position.y = 1.5 + Math.sin(clock.elapsedTime * 2 + id) * .2;
+  crystalObjects.forEach((obj,id)=>{
+    obj.rotation.y+=dt;
+    obj.position.y=
+      terrainHeight(obj.position.x,obj.position.z)+
+      1.5+Math.sin(clock.elapsedTime*2+id)*.2;
   });
 
-  if (joined) {
-    const speed = keys.ShiftLeft ? 11 : 6;
-    let forward = 0;
-    let sideways = 0;
+  if(joined) {
+    const speed=keys.ShiftLeft?11:6;
 
-    if (keys.KeyW || keys.ArrowUp) forward += 1;
-    if (keys.KeyS || keys.ArrowDown) forward -= 1;
-    if (keys.KeyD || keys.ArrowRight) sideways += 1;
-    if (keys.KeyA || keys.ArrowLeft) sideways -= 1;
+    let forward=0;
+    let sideways=0;
 
-    const direction = new THREE.Vector3(
-      -Math.sin(yaw), 0, -Math.cos(yaw)
-    );
-    const right = new THREE.Vector3(
-      Math.cos(yaw), 0, -Math.sin(yaw)
+    if(keys.KeyW||keys.ArrowUp)forward++;
+    if(keys.KeyS||keys.ArrowDown)forward--;
+    if(keys.KeyD||keys.ArrowRight)sideways++;
+    if(keys.KeyA||keys.ArrowLeft)sideways--;
+
+    const direction=new THREE.Vector3(
+      -Math.sin(yaw),0,-Math.cos(yaw)
     );
 
-    velocity.set(0,0,0)
-      .addScaledVector(direction, forward)
-      .addScaledVector(right, sideways);
+    const right=new THREE.Vector3(
+      Math.cos(yaw),0,-Math.sin(yaw)
+    );
 
-    if (velocity.lengthSq() > 0) {
-      velocity.normalize().multiplyScalar(speed * dt);
-      player.position.add(velocity);
-      player.rotation.y = Math.atan2(
-        velocity.x, velocity.z
+    const velocity=new THREE.Vector3()
+      .addScaledVector(direction,forward)
+      .addScaledVector(right,sideways);
+
+    if(velocity.lengthSq()>0) {
+      velocity.normalize().multiplyScalar(speed*dt);
+
+      moveWithCollision(velocity.x,velocity.z);
+
+      player.rotation.y=Math.atan2(
+        velocity.x,velocity.z
       );
     }
 
-    player.position.x = THREE.MathUtils.clamp(
-      player.position.x, -99, 99
-    );
-    player.position.z = THREE.MathUtils.clamp(
-      player.position.z, -99, 99
+    player.position.x=THREE.MathUtils.clamp(
+      player.position.x,-99,99
     );
 
-    if (keys.Space && grounded) {
-      verticalSpeed = 8;
-      grounded = false;
+    player.position.z=THREE.MathUtils.clamp(
+      player.position.z,-99,99
+    );
+
+    const groundHeight=terrainHeight(
+      player.position.x,player.position.z
+    );
+
+    if(keys.Space&&grounded) {
+      verticalSpeed=8;
+      grounded=false;
     }
 
-    verticalSpeed -= 20 * dt;
-    player.position.y += verticalSpeed * dt;
+    verticalSpeed-=20*dt;
+    player.position.y+=verticalSpeed*dt;
 
-    if (player.position.y <= 0) {
-      player.position.y = 0;
-      verticalSpeed = 0;
-      grounded = true;
+    if(player.position.y<=groundHeight) {
+      player.position.y=groundHeight;
+      verticalSpeed=0;
+      grounded=true;
     }
 
     camera.position.set(
-      player.position.x + Math.sin(yaw) * 8,
-      player.position.y + 5 + pitch * 5,
-      player.position.z + Math.cos(yaw) * 8
+      player.position.x+Math.sin(yaw)*8,
+      player.position.y+5+pitch*5,
+      player.position.z+Math.cos(yaw)*8
     );
 
     camera.lookAt(
       player.position.x,
-      player.position.y + 1.3,
+      player.position.y+1.3,
       player.position.z
     );
 
-    if (performance.now() - lastMove > 50) {
-      socket.emit("move", {
-        x: player.position.x,
-        z: player.position.z,
-        rotation: player.rotation.y
+    if(performance.now()-lastMove>50) {
+      socket.emit("move",{
+        x:player.position.x,
+        z:player.position.z,
+        rotation:player.rotation.y
       });
-      lastMove = performance.now();
+
+      lastMove=performance.now();
     }
   }
 
-  renderer.render(scene, camera);
+  renderer.render(scene,camera);
 }
 
-window.addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
+window.addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth,innerHeight);
 });
 
 animate();
+
 </script>
 </body>
 </html>
